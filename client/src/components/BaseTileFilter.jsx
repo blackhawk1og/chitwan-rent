@@ -1,21 +1,27 @@
 // SVG filter for the CARTO Dark Matter base tiles (applied via
 // `.chitwan-base-tile { filter: url(#chitwan-base-tile-filter) }`).
 //
-// Water (#2c353c) is the only bright fill on Dark Matter, so with the map's
-// brightness boost the Narayani and Rapti dominated the whole view. This
-// filter dims water while leaving roads and land exactly as before:
+// Lifts CARTO Dark Matter's near-black map to a very dark grey-navy, with
+// rivers a touch darker than the land so they stay in the background
+// instead of dominating the view:
 //
 //  1. feColorMatrix — water and roads are both bluish-grey, but water has
 //     relatively more green: s = -2.833R + 3.833G - B is ~18 for water, 0 for
 //     roads (#414758) and 0 for any neutral grey. Subtracting WATER_DIM * s
 //     from every channel darkens water only.
-//  2. feComponentTransfer — the same brightness(1.5) contrast(1.1) the base
-//     layer had before, as one linear curve: v' = 1.65v - 0.05.
+//  2. feComponentTransfer — brightens every channel (x1.55) and lifts the
+//     blacks slightly toward navy: land #0e0e0e -> about #0d0e12, roads
+//     #414758 -> about #5c6482, water -> about #030f20.
 
 const FILTER_ID = "chitwan-base-tile-filter";
 
-// How strongly water is dimmed. 0 = unchanged, 1.4 = faint dark blue.
-const WATER_DIM = 1.4;
+// How strongly water is dimmed. 0 = unchanged, 2 = slightly darker than land.
+const WATER_DIM = 2;
+
+// Per-channel brightness curve v' = SLOPE * v + LIFT. Raise LIFT for a
+// lighter map, lower it for a darker one.
+const SLOPE = 1.55;
+const LIFT = { r: -0.033, g: -0.031, b: -0.016 };
 
 const a = 2.833 * WATER_DIM;
 const b = 3.833 * WATER_DIM;
@@ -34,9 +40,9 @@ export default function BaseTileFilter() {
       <filter id={FILTER_ID} colorInterpolationFilters="sRGB">
         <feColorMatrix type="matrix" values={WATER_DIM_MATRIX} />
         <feComponentTransfer>
-          <feFuncR type="linear" slope="1.65" intercept="-0.05" />
-          <feFuncG type="linear" slope="1.65" intercept="-0.05" />
-          <feFuncB type="linear" slope="1.65" intercept="-0.05" />
+          <feFuncR type="linear" slope={SLOPE} intercept={LIFT.r} />
+          <feFuncG type="linear" slope={SLOPE} intercept={LIFT.g} />
+          <feFuncB type="linear" slope={SLOPE} intercept={LIFT.b} />
         </feComponentTransfer>
       </filter>
     </svg>
