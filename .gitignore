@@ -22,6 +22,8 @@ Thumbs.db
 /playwright/.auth/
 # Screenshots written by tests/map.spec.js
 /screenshots/
-# Generated CI workflow: it would fail on GitHub (the tests need the local
-# API + Postgres), so it's kept out of the repo until CI has a database.
-/.github/workflows/playwright.yml
+# GitHub workflows/config: kept out of the repo (the generated Playwright
+# workflow would fail on GitHub — the tests need the local API + Postgres).
+/.github/
+
+/tests
