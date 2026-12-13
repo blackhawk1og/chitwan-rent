@@ -37,6 +37,7 @@ const PLACE_TYPE_MIN_ZOOM = {
   suburb: 12,
   village: 12,
   neighbourhood: 12,
+  locality: 12, // GeoNames-only names (see server/db/placesMerge.js)
   hamlet: 13,
 };
 
@@ -46,6 +47,7 @@ const PLACE_TYPE_PRIORITY = {
   suburb: 2,
   village: 2,
   neighbourhood: 3,
+  locality: 3,
   hamlet: 4,
 };
 
@@ -55,6 +57,7 @@ const PLACE_TYPE_LEVEL = {
   village: "village",
   suburb: "locality",
   neighbourhood: "locality",
+  locality: "locality",
   hamlet: "locality",
 };
 

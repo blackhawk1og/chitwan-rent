@@ -1,0 +1,58 @@
+// Combines the place sources into the rows the `places` table holds:
+//   1. OpenStreetMap (db/osmPlacesChitwan.json) — kept as-is, it wins.
+//   2. GeoNames (db/geonamesChitwan.json) — fills the gaps. Any name OSM
+//      already has is skipped entirely; repeated GeoNames copies of one
+//      name within DEDUPE_KM collapse to one (bigger-place code first).
+//      Feature code PPL (populated place) -> "village"; PPLL/PPLX (smaller
+//      locality) -> "locality" (small grey capitals on the map).
+//   3. The fix-up list (db/placeFixups.js) — renames, removals, additions.
+import { readFileSync } from "node:fs";
+import { PLACE_FIXUPS } from "./placeFixups.js";
+import { cleanPlaceName, isRealPlaceName } from "./placesData.js";
+
+const DEDUPE_KM = 8;
+
+function readJson(file) {
+  return JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
+}
+
+function km(a, b) {
+  const dLat = (a.lat - b.lat) * 111;
+  const dLng = (a.lng - b.lng) * 111 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
+}
+
+const key = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const FEATURE_RANK = { PPLC: 0, PPLA: 1, PPLA2: 1, PPLA3: 2, PPLA4: 2, PPL: 3, PPLX: 4, PPLL: 5 };
+
+function geonamesType(code) {
+  if (code === "PPLC" || code?.startsWith("PPLA")) return "town";
+  if (code === "PPL") return "village";
+  return "locality";
+}
+
+export function mergePlaces(osmRows = readJson("./osmPlacesChitwan.json"), geoRows = readJson("./geonamesChitwan.json")) {
+  const { rename, remove, add } = PLACE_FIXUPS;
+  const renamed = (name) => rename[name] ?? name;
+  const removed = new Set(remove.map(key));
+
+  const result = osmRows.map((p) => ({ name: renamed(p.name), placeType: p.placeType, lat: p.lat, lng: p.lng }));
+  const osmNames = new Set(result.map((p) => key(p.name)));
+
+  const geo = geoRows
+    .map((g) => ({ ...g, name: renamed(g.name) }))
+    .filter((g) => !osmNames.has(key(g.name)))
+    .sort((a, b) => (FEATURE_RANK[a.featureCode] ?? 9) - (FEATURE_RANK[b.featureCode] ?? 9));
+
+  const keptGeo = [];
+  for (const g of geo) {
+    if (keptGeo.some((k) => key(k.name) === key(g.name) && km(k, g) < DEDUPE_KM)) continue;
+    keptGeo.push(g);
+  }
+  for (const g of keptGeo) result.push({ name: g.name, placeType: geonamesType(g.featureCode), lat: g.lat, lng: g.lng });
+
+  for (const a of add) result.push({ name: cleanPlaceName(a.name), placeType: a.place_type, lat: a.lat, lng: a.lng });
+
+  return result.filter((p) => isRealPlaceName(p.name) && !removed.has(key(p.name)));
+}

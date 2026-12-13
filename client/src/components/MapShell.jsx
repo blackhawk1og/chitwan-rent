@@ -38,6 +38,7 @@ import TopNavPill from "./TopNavPill.jsx";
 import BaseTileFilter from "./BaseTileFilter.jsx";
 import SearchBar from "./SearchBar.jsx";
 import IconStack from "./IconStack.jsx";
+import DevCoordPicker from "./DevCoordPicker.jsx";
 import OnboardingModal, { isOnboardingDismissed } from "./OnboardingModal.jsx";
 import HowToUseTour, { isHowToUseTourSeen } from "./HowToUseTour.jsx";
 import LandingCard from "./LandingCard.jsx";
@@ -839,6 +840,7 @@ export default function MapShell() {
         zoomAnimationThreshold={10}
       >
         <MapZoomGuard />
+        {import.meta.env.DEV && <DevCoordPicker />}
         {satelliteOn ? (
           <TileLayer key="satellite" url={SATELLITE_TILE_URL} attribution={SATELLITE_ATTRIBUTION} />
         ) : (
