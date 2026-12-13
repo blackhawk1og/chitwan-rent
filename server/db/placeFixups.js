@@ -35,15 +35,35 @@ export const PLACE_FIXUPS = {
     "Gairibari",
     { name: "Simaldhap", geonameid: 7934358 },
     { name: "Tinghare", geonameid: 8003938 },
+    // GeoNames spells these differently — see `rename` below.
+    { name: "Fulbari", geonameid: 7934434 },
+    { name: "Kshetrapur", geonameid: 7934178 },
+    { name: "Baghmara", geonameid: 7934995 },
   ],
   rename: {
     Khairhani: "Khairahani",
     Sukranagar: "Shukranagar",
     Shardanagar: "Sharadanagar",
     "Shanti Bajar": "Shanti Bazar",
+    Phulbari: "Fulbari",
+    Ksetrapur: "Kshetrapur",
+    Baghamara: "Baghmara",
   },
   remove: [],
   add: [
-    // { name: "Example", place_type: "locality", lat: 27.6, lng: 84.4 },
+    // From GeoNames (id 7934686, "KIrantar"), but east of the box
+    // geonamesChitwan.json is cut to, so added here directly.
+    { name: "Kirantar", place_type: "locality", lat: 27.6589, lng: 84.6692 },
+    // Approximate: GeoNames only has these as old village-council wards, so
+    // each sits at the centre of its wards — Old Padampur and Piple are
+    // within ~2 km of the bazaar; Korak, Siddi and Devachuli can be 3-7 km
+    // off. Alt+click the right spot in `npm run dev` and replace lat/lng.
+    { name: "Old Padampur", place_type: "locality", lat: 27.54486, lng: 84.51511 },
+    { name: "Piple", place_type: "village", lat: 27.58837, lng: 84.68916 },
+    { name: "Korak", place_type: "village", lat: 27.66299, lng: 84.6921 },
+    { name: "Siddi", place_type: "village", lat: 27.70531, lng: 84.65303 },
+    { name: "Devachuli", place_type: "town", lat: 27.71901, lng: 84.17541 },
+    // Not in OpenStreetMap or GeoNames at all — add with Alt+click:
+    // Chitraban, Gawai
   ],
 };
