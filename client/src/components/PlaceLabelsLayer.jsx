@@ -25,22 +25,34 @@ import { CATEGORY_TIER, poiTierForZoom } from "../lib/poiTiers.js";
 // top of (and visually replaces) CARTO's smaller Devanagari one wherever
 // they'd coincide — no removal of that tile layer needed, still keeps its
 // road/river labels intact.
-const PLACE_TIER_1_ZOOM = 12; // city, town, village, suburb — visible close to the default district-wide view
-const PLACE_TIER_2_ZOOM = 14; // neighbourhood, hamlet — only once zoomed in further
-
-const PLACE_TYPE_TIER = {
-  city: 1,
-  town: 1,
-  village: 1,
-  suburb: 1,
-  neighbourhood: 2,
-  hamlet: 2,
+// Like Google Maps, the opening district view names the small localities
+// too, not just the big towns: every type has its own first zoom, and a
+// priority used when two labels would collide (lower wins). Neighbourhoods
+// and hamlets render in a smaller, muted UPPERCASE "minor" style
+// (createPlaceLabelIcon) so they read as secondary to the town names.
+const PLACE_TYPE_MIN_ZOOM = {
+  city: 11,
+  town: 11,
+  suburb: 12,
+  village: 12,
+  neighbourhood: 12,
+  hamlet: 13,
 };
 
-function placeTierForZoom(zoom) {
-  if (zoom >= PLACE_TIER_2_ZOOM) return 2;
-  if (zoom >= PLACE_TIER_1_ZOOM) return 1;
-  return 0;
+const PLACE_TYPE_PRIORITY = {
+  city: 0,
+  town: 1,
+  suburb: 2,
+  village: 2,
+  neighbourhood: 3,
+  hamlet: 4,
+};
+
+const MINOR_PLACE_TYPES = new Set(["neighbourhood", "hamlet"]);
+
+function isPlaceVisibleAtZoom(place, zoom) {
+  const minZoom = PLACE_TYPE_MIN_ZOOM[place.place_type];
+  return minZoom != null && zoom >= minZoom;
 }
 
 // Drawn below flat chips and POI pins in z-order (see zIndexOffset on the
@@ -63,6 +75,7 @@ function placeTierForZoom(zoom) {
 // checking for actual rectangle overlap (with padding) is correct regardless
 // of how long any individual name is.
 const AVG_CHAR_WIDTH_PX = 7; // rough estimate for the 12px/weight-700 label font
+const MINOR_AVG_CHAR_WIDTH_PX = 7; // 10px uppercase + letter-spacing comes out about the same
 // No background box anymore (see createPlaceLabelIcon) — this is just a
 // small allowance for the text-shadow "outline"'s own blur radius, which
 // extends a couple px past the glyphs themselves.
@@ -75,10 +88,11 @@ const LABEL_HEIGHT_PX = 15 + LABEL_HALO_PX * 2;
 // unusually long name (POIs in particular can run 25-40 characters) doesn't
 // slip through as "far enough apart" when its real rendered width is a bit
 // wider than the character-count estimate assumed.
-const LABEL_PADDING_PX = 22;
+const LABEL_PADDING_PX = 14;
 
-function estimatedLabelWidth(name) {
-  return name.length * AVG_CHAR_WIDTH_PX + LABEL_HALO_PX * 2;
+function estimatedLabelWidth(place) {
+  const charWidth = MINOR_PLACE_TYPES.has(place.place_type) ? MINOR_AVG_CHAR_WIDTH_PX : AVG_CHAR_WIDTH_PX;
+  return place.name.length * charWidth + LABEL_HALO_PX * 2;
 }
 
 // FlatsLayer clusters flats within 60px of each other into one chip
@@ -157,7 +171,7 @@ const GRID_CELL_PX = 260;
 
 function declutterPlaces(places, occupiedZones, map, zoom) {
   const sorted = [...places].sort(
-    (a, b) => (PLACE_TYPE_TIER[a.place_type] ?? 9) - (PLACE_TYPE_TIER[b.place_type] ?? 9)
+    (a, b) => (PLACE_TYPE_PRIORITY[a.place_type] ?? 9) - (PLACE_TYPE_PRIORITY[b.place_type] ?? 9)
   );
 
   const grid = new Map(); // "cellX,cellY" -> [{x,y,width}]
@@ -179,7 +193,7 @@ function declutterPlaces(places, occupiedZones, map, zoom) {
 
   for (const place of sorted) {
     const point = map.project([place.lat, place.lng], zoom);
-    const width = estimatedLabelWidth(place.name);
+    const width = estimatedLabelWidth(place);
     const cellX = Math.floor(point.x / GRID_CELL_PX);
     const cellY = Math.floor(point.y / GRID_CELL_PX);
 
@@ -217,15 +231,9 @@ export default function PlaceLabelsLayer({ places, flats = [], pois = [] }) {
     },
   });
 
-  const activeTier = placeTierForZoom(zoom);
-
-  // Every place whose type's tier has been reached is a candidate — 'town'
-  // rows never match (PLACE_TYPE_TIER has no entry for them, so they fall
-  // back to 9 and never pass the <= activeTier check below).
-  const visiblePlaces = useMemo(
-    () => (activeTier === 0 ? [] : places.filter((p) => (PLACE_TYPE_TIER[p.place_type] ?? 9) <= activeTier)),
-    [places, activeTier]
-  );
+  // Every place whose type's first zoom has been reached is a candidate;
+  // declutterPlaces then keeps as many as fit, bigger places first.
+  const visiblePlaces = useMemo(() => places.filter((p) => isPlaceVisibleAtZoom(p, zoom)), [places, zoom]);
 
   const occupiedZones = useMemo(() => {
     const flatZones = approximateFlatOccupiedZones(flats, map, zoom);
@@ -239,7 +247,9 @@ export default function PlaceLabelsLayer({ places, flats = [], pois = [] }) {
   );
 
   const icons = useMemo(
-    () => Object.fromEntries(declutteredPlaces.map((p) => [p.id, createPlaceLabelIcon(p.name)])),
+    () => Object.fromEntries(
+        declutteredPlaces.map((p) => [p.id, createPlaceLabelIcon(p.name, { minor: MINOR_PLACE_TYPES.has(p.place_type) })])
+      ),
     [declutteredPlaces]
   );
 

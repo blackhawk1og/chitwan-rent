@@ -256,7 +256,9 @@ export function createLabeledPoiIcon(IconComponent, label, { bg = "#38bdf8", glo
 // shadow "outline" has no such cost (text-shadow is cheap, no live
 // background sampling) and still reads clearly over the dark/satellite
 // tiles, road lines, and CARTO's own label overlay underneath.
-export function createPlaceLabelIcon(name) {
+// minor = neighbourhood/hamlet: smaller, muted, UPPERCASE with letter
+// spacing (Google Maps style), so it reads as secondary to town names.
+export function createPlaceLabelIcon(name, { minor = false } = {}) {
   const html = renderToStaticMarkup(
     <div style={{ position: "relative", width: 0, height: 0 }}>
       <span
@@ -267,10 +269,11 @@ export function createPlaceLabelIcon(name) {
           transform: "translate(-50%, -50%)",
           whiteSpace: "nowrap",
           pointerEvents: "none",
-          fontSize: 12,
-          fontWeight: 700,
-          letterSpacing: 0.2,
-          color: "#ffffff",
+          fontSize: minor ? 10 : 12,
+          fontWeight: minor ? 600 : 700,
+          letterSpacing: minor ? 0.8 : 0.2,
+          textTransform: minor ? "uppercase" : "none",
+          color: minor ? "rgba(255,255,255,0.72)" : "#ffffff",
           fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
           textShadow:
             "-1.5px -1.5px 2.5px rgba(0,0,0,0.9), 1.5px -1.5px 2.5px rgba(0,0,0,0.9), -1.5px 1.5px 2.5px rgba(0,0,0,0.9), 1.5px 1.5px 2.5px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.75)",
