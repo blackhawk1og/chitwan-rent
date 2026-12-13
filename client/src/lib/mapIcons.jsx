@@ -85,138 +85,107 @@ export function createClusterBadgeIcon({ line1, line2, tone = "light" }) {
 }
 
 // Classic teardrop map-pin silhouette (wide circular top, tapering to a
-// point) shared by both POI marker variants below — the point is what
-// anchors to the actual lat/lng, not the shape's visual center, so every
-// caller must set iconAnchor to the pin's tip, not its midpoint. Matches
-// Google Maps' own POI pin convention: a plain WHITE outer pin with a
-// category-colored circular badge centered in its head, and the icon
-// glyph in white on top of that badge — not a fully category-colored pin.
+// point) in a 24x32 viewBox — the point is what anchors to the actual
+// lat/lng, so every caller sets iconAnchor to the pin's tip.
 const POI_PIN_PATH =
   "M12 32C12 32 22 18.5 22 12C22 6.48 17.52 2 12 2C6.48 2 2 6.48 2 12C2 18.5 12 32 12 32Z";
-// Fraction of the pin's own height/width occupied by the circular top
-// portion (the rest tapers into the point) — used to center the icon glyph
-// inside that circle rather than the whole (taller) pin shape.
-const POI_PIN_HEAD_TOP = 0.0625;
-const POI_PIN_HEAD_HEIGHT = 0.625;
-// Inner colored-badge circle, in the same 24x32 viewBox as POI_PIN_PATH —
-// centered in the pin's head, smaller than the head itself so a visible
-// white ring remains around it (matches the reference "H" hospital pin).
+// Centre of the pin's round head, in the same 24x32 viewBox.
 const POI_BADGE_CENTER = { x: 12, y: 12 };
-const POI_BADGE_RADIUS = 7.5;
 
+// Google-Maps-style POI pin: a solid teardrop in the category colour with a
+// slightly darker outline and a white glyph in its head; the name (labelled
+// variant) sits to the right in a lighter shade of the same colour with a
+// dark halo, no background box.
+//
 // glow=true swaps the pin's static drop-shadow for a 2-blink glow animation
-// (pin-glow-blink, see tailwind.config.js) — filter-based rather than
-// box-shadow so it hugs the teardrop silhouette instead of drawing a
-// rectangular glow around the icon's bounding box. Used to draw attention to
-// pins that just appeared (e.g. right when a POI layer is switched on).
-function poiPinSvg(width, height, badgeColor, glow = false) {
-  return (
-    <svg
-      width={width}
-      height={height}
-      viewBox="0 0 24 32"
-      className={glow ? "animate-pin-glow-blink" : undefined}
-      // z-index:0 is deliberate, not decorative: `filter` makes this SVG
-      // establish its own stacking context, which left to "auto" can paint
-      // ambiguously against a later position:absolute sibling with no
-      // stacking context of its own (the icon glyph layer below) — that's
-      // what was making category glyphs like the hospital "H" invisible.
-      // Pinning explicit z-index on both this and the glyph layer removes
-      // the ambiguity outright.
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        zIndex: 0,
-        filter: "drop-shadow(0 1px 3px rgba(0,0,0,0.55))",
-      }}
-    >
-      <path d={POI_PIN_PATH} fill="#ffffff" stroke="rgba(0,0,0,0.18)" strokeWidth="1" />
-      <circle cx={POI_BADGE_CENTER.x} cy={POI_BADGE_CENTER.y} r={POI_BADGE_RADIUS} fill={badgeColor} />
-    </svg>
-  );
+// (pin-glow-blink, see tailwind.config.js) — used to draw attention to pins
+// that just appeared (e.g. right when a POI layer is switched on).
+const POI_PIN_WIDTH = 22;
+const POI_PIN_HEIGHT = 29;
+// Centre of the pin's round head, in px from the top (head circle is
+// centred at y=12 of the 24x32 viewBox).
+const POI_HEAD_CENTER_Y = (POI_BADGE_CENTER.y / 32) * POI_PIN_HEIGHT;
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-// Icon-only teardrop pin — used for POI markers below the label-reveal zoom
-// threshold. Not to be confused with createDotIcon: that one is shared by
-// non-POI markers (seeker pins, draft pins, to-let spots) and must keep its
-// plain circular shape, so POI markers get their own dedicated pin shape here.
-// `IconComponent` is a white glyph on a colored badge circle — matches
-// Google Maps' own POI pin convention (see the module comment above
-// POI_PIN_PATH). Every pin is a fixed 30x32 (not proportional to some
-// caller-supplied size) — one consistent pin size across every POI category.
-export function createPoiPinIcon(IconComponent, { bg = "#38bdf8", glow = false } = {}) {
-  const width = 30;
-  const height = 32;
+// Mix a colour toward white (amount > 0) or black (amount < 0).
+function shade(hex, amount) {
+  const target = amount > 0 ? 255 : 0;
+  const a = Math.abs(amount);
+  const [r, g, b] = hexToRgb(hex).map((c) => Math.round(c + (target - c) * a));
+  return `rgb(${r},${g},${b})`;
+}
 
-  const html = renderToStaticMarkup(
-    <div style={{ position: "relative", width, height }}>
-      {poiPinSvg(width, height, bg, glow)}
+const POI_LABEL_HALO =
+  "-1.5px -1.5px 2px rgba(0,0,0,0.95), 1.5px -1.5px 2px rgba(0,0,0,0.95), -1.5px 1.5px 2px rgba(0,0,0,0.95), 1.5px 1.5px 2px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)";
+
+function poiPin(IconComponent, color, glow) {
+  return (
+    <div style={{ position: "relative", width: POI_PIN_WIDTH, height: POI_PIN_HEIGHT, flexShrink: 0 }}>
+      <svg
+        width={POI_PIN_WIDTH}
+        height={POI_PIN_HEIGHT}
+        viewBox="0 0 24 32"
+        className={glow ? "animate-pin-glow-blink" : undefined}
+        // z-index:0 is deliberate: `filter` makes this SVG its own stacking
+        // context, which otherwise could paint over the glyph layer below
+        // (what once made the hospital "H" invisible).
+        style={{ position: "absolute", top: 0, left: 0, zIndex: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.6))" }}
+      >
+        <path d={POI_PIN_PATH} fill={color} stroke={shade(color, -0.35)} strokeWidth="1.2" />
+      </svg>
       <div
         style={{
           position: "absolute",
-          top: height * POI_PIN_HEAD_TOP,
+          top: POI_HEAD_CENTER_Y - 7,
           left: 0,
-          width,
-          height: height * POI_PIN_HEAD_HEIGHT,
+          width: POI_PIN_WIDTH,
+          height: 14,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           zIndex: 1,
         }}
       >
-        <IconComponent size={width * 0.4} color="#ffffff" />
+        <IconComponent size={12} color="#ffffff" />
       </div>
     </div>
   );
+}
 
+// Icon-only pin — used below the label-reveal zoom.
+export function createPoiPinIcon(IconComponent, { bg = "#38bdf8", glow = false } = {}) {
+  const html = renderToStaticMarkup(poiPin(IconComponent, bg, glow));
   return L.divIcon({
     html,
     className: "chitwan-pin-icon",
-    iconSize: [width, height],
+    iconSize: [POI_PIN_WIDTH, POI_PIN_HEIGHT],
     // Bottom tip, not the shape's center — see POI_PIN_PATH comment above.
-    iconAnchor: [width / 2, height],
+    iconAnchor: [POI_PIN_WIDTH / 2, POI_PIN_HEIGHT],
   });
 }
 
-// Small teardrop pin + text label, baked into one marker — used for POIs
-// (schools/colleges, general POIs) once zoomed in far enough to show names.
+// Pin + name, baked into one marker — used for POIs (schools/colleges,
+// general POIs) once zoomed in far enough to show names.
 export function createLabeledPoiIcon(IconComponent, label, { bg = "#38bdf8", glow = false } = {}) {
-  const pinWidth = 30;
-  const pinHeight = 32;
-
   const html = renderToStaticMarkup(
-    // flex-end (not center) so the pin's tip and the label's baseline sit on
-    // the same line — the pin, being the taller child, then determines the
-    // whole row's height, keeping the iconAnchor math below exact.
-    <div style={{ display: "flex", alignItems: "flex-end", gap: 4 }}>
-      <div style={{ position: "relative", width: pinWidth, height: pinHeight, flexShrink: 0 }}>
-        {poiPinSvg(pinWidth, pinHeight, bg, glow)}
-        <div
-          style={{
-            position: "absolute",
-            top: pinHeight * POI_PIN_HEAD_TOP,
-            left: 0,
-            width: pinWidth,
-            height: pinHeight * POI_PIN_HEAD_HEIGHT,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1,
-          }}
-        >
-          <IconComponent size={pinWidth * 0.4} color="#ffffff" />
-        </div>
-      </div>
+    <div style={{ position: "relative", width: POI_PIN_WIDTH, height: POI_PIN_HEIGHT }}>
+      {poiPin(IconComponent, bg, glow)}
       <span
         style={{
-          fontSize: 10,
-          fontWeight: 700,
-          color: "#fff",
-          background: "rgba(11,12,23,0.75)",
-          padding: "1px 6px",
-          borderRadius: 6,
+          position: "absolute",
+          left: POI_PIN_WIDTH + 3,
+          top: POI_HEAD_CENTER_Y,
+          transform: "translateY(-50%)",
+          fontSize: 12,
+          fontWeight: 600,
+          color: shade(bg, 0.35),
+          textShadow: POI_LABEL_HALO,
           whiteSpace: "nowrap",
+          pointerEvents: "none",
           fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
         }}
       >
@@ -228,11 +197,10 @@ export function createLabeledPoiIcon(IconComponent, label, { bg = "#38bdf8", glo
   return L.divIcon({
     html,
     className: "chitwan-pin-icon",
-    iconSize: null,
-    // Pin's bottom tip: x = pin's own horizontal center, y = the row's full
-    // height (the pin is the tallest child under align-items: flex-end, so
-    // its bottom already sits at the row's bottom edge).
-    iconAnchor: [pinWidth / 2, pinHeight],
+    iconSize: [POI_PIN_WIDTH, POI_PIN_HEIGHT],
+    // The pin's bottom tip sits on the point; the label hangs off to the
+    // right without moving it.
+    iconAnchor: [POI_PIN_WIDTH / 2, POI_PIN_HEIGHT],
   });
 }
 
