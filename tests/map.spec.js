@@ -61,3 +61,30 @@ test("screenshot of the opening view", async ({ page }, testInfo) => {
   await page.waitForTimeout(800); // tile fade-in
   await page.screenshot({ path: `screenshots/${testInfo.project.name}-map.png` });
 });
+
+test("landmark pins are solid-coloured with a coloured name beside them", async ({ page }) => {
+  // Zoom into central Bharatpur, where hospitals and restaurants show.
+  await page.getByPlaceholder(/Search/).fill("Bharatpur");
+  await page.getByRole("button", { name: /^Bharatpur$/ }).first().click();
+  await page.waitForTimeout(2000);
+  const { width, height } = page.viewportSize();
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(600);
+  }
+
+  // A landmark pin: the teardrop path is filled with the category colour
+  // (not white), and the label has no background box.
+  const pinPath = page.locator("svg.chitwan-poi-pin path").first();
+  await expect(pinPath).toBeVisible({ timeout: 20_000 });
+  expect((await pinPath.getAttribute("fill")).toLowerCase()).not.toBe("#ffffff");
+
+  const label = page.locator(".chitwan-poi-label").first();
+  await expect(label).toBeVisible();
+  const style = await label.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
+  expect(style.bg).toBe("rgba(0, 0, 0, 0)");
+  expect(style.color).not.toBe("rgb(255, 255, 255)");
+
+  await page.screenshot({ path: `screenshots/${test.info().project.name}-landmark-pins.png` });
+});

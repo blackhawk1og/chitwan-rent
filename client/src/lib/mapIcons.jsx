@@ -129,7 +129,7 @@ function poiPin(IconComponent, color, glow) {
         width={POI_PIN_WIDTH}
         height={POI_PIN_HEIGHT}
         viewBox="0 0 24 32"
-        className={glow ? "animate-pin-glow-blink" : undefined}
+        className={glow ? "chitwan-poi-pin animate-pin-glow-blink" : "chitwan-poi-pin"}
         // z-index:0 is deliberate: `filter` makes this SVG its own stacking
         // context, which otherwise could paint over the glyph layer below
         // (what once made the hospital "H" invisible).
@@ -175,6 +175,7 @@ export function createLabeledPoiIcon(IconComponent, label, { bg = "#38bdf8", glo
     <div style={{ position: "relative", width: POI_PIN_WIDTH, height: POI_PIN_HEIGHT }}>
       {poiPin(IconComponent, bg, glow)}
       <span
+        className="chitwan-poi-label"
         style={{
           position: "absolute",
           left: POI_PIN_WIDTH + 3,
