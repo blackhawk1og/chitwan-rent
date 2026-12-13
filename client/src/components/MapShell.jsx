@@ -35,6 +35,7 @@ import {
   createSearchResultPinIcon,
 } from "../lib/mapIcons.jsx";
 import TopNavPill from "./TopNavPill.jsx";
+import BaseTileFilter from "./BaseTileFilter.jsx";
 import SearchBar from "./SearchBar.jsx";
 import IconStack from "./IconStack.jsx";
 import OnboardingModal, { isOnboardingDismissed } from "./OnboardingModal.jsx";
@@ -823,6 +824,7 @@ export default function MapShell() {
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-bg">
+      <BaseTileFilter />
       <MapContainer
         ref={mapRef}
         center={CHITWAN_CENTER}

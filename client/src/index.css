@@ -60,8 +60,9 @@ body {
   filter: brightness(1.6) contrast(1.15);
 }
 
+/* Dims rivers so they do not dominate the map — see BaseTileFilter.jsx. */
 .chitwan-base-tile {
-  filter: brightness(1.5) contrast(1.1);
+  filter: url(#chitwan-base-tile-filter);
 }
 
 .leaflet-popup-content-wrapper {
