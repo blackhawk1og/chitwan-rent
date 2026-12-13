@@ -9,6 +9,29 @@ import { queryOverpass, dedupePois, CHITWAN_BBOX } from "./poisData.js";
 // English label of our own to show over CARTO's Devanagari basemap text.
 const PLACE_TYPES = ["city", "town", "village", "suburb", "neighbourhood", "hamlet"];
 
+// OSM entries in Chitwan that are tagged as places but aren't locality
+// names a renter would recognise: an address typed into the name field
+// ("sunderbasti,patihani"), a municipality's official title, or an
+// institution/camp. Matched case-insensitively against the cleaned name.
+const NOT_A_PLACE_PATTERNS = [
+  /,/, // "street,area" style addresses
+  /\bmunicipality\b/i,
+  /\bchildren'?s village\b/i,
+  /\brangers?\b/i,
+  /\bcamp\b/i,
+];
+
+// "Jhawāni" -> "Jhawani": strip transliteration accent marks, trim, and
+// capitalise the first letter so a lowercase OSM name doesn't stand out.
+export function cleanPlaceName(raw) {
+  const name = raw.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().replace(/\s+/g, " ");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+export function isRealPlaceName(name) {
+  return !NOT_A_PLACE_PATTERNS.some((re) => re.test(name));
+}
+
 // Pulls every real place OSM has tagged inside the Chitwan bbox via the
 // public Overpass API. Same bbox, `way`->`out center` resolution, and dedup
 // pass as the POI fetchers in poisData.js (dedupePois groups by `.category`,
@@ -40,8 +63,10 @@ export async function fetchPlaces() {
       // ever match at all, not just a diacritic-insensitive comparison.
       // Skip unnamed OSM entries entirely — an unlabeled place isn't
       // searchable by name and so isn't useful in this gazetteer.
-      const name = el.tags?.["name:en"] ?? el.tags?.name;
-      if (!name) return null;
+      const rawName = el.tags?.["name:en"] ?? el.tags?.name;
+      if (!rawName) return null;
+      const name = cleanPlaceName(rawName);
+      if (!isRealPlaceName(name)) return null;
       const placeType = el.tags?.place;
       return { name, category: placeType, lat, lng, isWay: el.type === "way" };
     })
