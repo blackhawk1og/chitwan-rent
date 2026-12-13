@@ -1,6 +1,27 @@
 node_modules/
 dist/
-.env
-.env.local
 *.log
 .DS_Store
+Thumbs.db
+
+# Secrets — every .env variant, but keep the committed examples
+.env
+.env.*
+!.env.example
+
+# Editor / tool settings that are per-machine
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+# Screenshots written by tests/map.spec.js
+/screenshots/
+# Generated CI workflow: it would fail on GitHub (the tests need the local
+# API + Postgres), so it's kept out of the repo until CI has a database.
+/.github/workflows/playwright.yml
