@@ -36,9 +36,11 @@ const PLACE_TYPE_MIN_ZOOM = {
   town: 11,
   suburb: 12,
   village: 12,
-  neighbourhood: 12,
-  locality: 12, // GeoNames-only names (see server/db/placesMerge.js)
-  hamlet: 13,
+  // Chowk-style neighbourhoods and hamlets only once zoomed in — Google
+  // Maps doesn't show those at the district view either.
+  neighbourhood: 14,
+  locality: 12, // the GeoNames names kept in server/db/placeFixups.js
+  hamlet: 14,
 };
 
 const PLACE_TYPE_PRIORITY = {

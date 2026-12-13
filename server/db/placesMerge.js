@@ -1,8 +1,10 @@
 // Combines the place sources into the rows the `places` table holds:
 //   1. OpenStreetMap (db/osmPlacesChitwan.json) — kept as-is, it wins.
-//   2. GeoNames (db/geonamesChitwan.json) — fills the gaps. Any name OSM
-//      already has is skipped entirely; repeated GeoNames copies of one
-//      name within DEDUPE_KM collapse to one (bigger-place code first).
+//   2. GeoNames (db/geonamesChitwan.json) — fills the gaps, but only the
+//      names listed in the fix-up list's geonamesKeep (all ~900 crowd the
+//      map). Any name OSM already has is skipped; a keep entry with a
+//      geonameid picks that exact copy, otherwise repeated copies within
+//      DEDUPE_KM collapse to one (bigger-place code first).
 //      Feature code PPL (populated place) -> "village"; PPLL/PPLX (smaller
 //      locality) -> "locality" (small grey capitals on the map).
 //   3. The fix-up list (db/placeFixups.js) — renames, removals, additions.
@@ -33,7 +35,10 @@ function geonamesType(code) {
 }
 
 export function mergePlaces(osmRows = readJson("./osmPlacesChitwan.json"), geoRows = readJson("./geonamesChitwan.json")) {
-  const { rename, remove, add } = PLACE_FIXUPS;
+  const { rename, remove, add, geonamesKeep = [] } = PLACE_FIXUPS;
+  const keepByName = new Map(
+    geonamesKeep.map((k) => (typeof k === "string" ? [key(k), null] : [key(k.name), k.geonameid ?? null]))
+  );
   const renamed = (name) => rename[name] ?? name;
   const removed = new Set(remove.map(key));
 
@@ -42,7 +47,11 @@ export function mergePlaces(osmRows = readJson("./osmPlacesChitwan.json"), geoRo
 
   const geo = geoRows
     .map((g) => ({ ...g, name: renamed(g.name) }))
-    .filter((g) => !osmNames.has(key(g.name)))
+    .filter((g) => !osmNames.has(key(g.name)) && keepByName.has(key(g.name)))
+    .filter((g) => {
+      const id = keepByName.get(key(g.name));
+      return id == null || id === g.geonameid;
+    })
     .sort((a, b) => (FEATURE_RANK[a.featureCode] ?? 9) - (FEATURE_RANK[b.featureCode] ?? 9));
 
   const keptGeo = [];
