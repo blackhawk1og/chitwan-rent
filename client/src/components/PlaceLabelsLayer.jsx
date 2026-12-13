@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Marker, useMap, useMapEvents } from "react-leaflet";
-import { createPlaceLabelIcon } from "../lib/mapIcons.jsx";
+import { createPlaceLabelIcon, PLACE_LABEL_STYLES } from "../lib/mapIcons.jsx";
 import { CATEGORY_TIER, poiTierForZoom } from "../lib/poiTiers.js";
 
 // Zoom-tier system for locality labels (villages/suburbs/neighbourhoods/
@@ -27,9 +27,10 @@ import { CATEGORY_TIER, poiTierForZoom } from "../lib/poiTiers.js";
 // road/river labels intact.
 // Like Google Maps, the opening district view names the small localities
 // too, not just the big towns: every type has its own first zoom, and a
-// priority used when two labels would collide (lower wins). Neighbourhoods
-// and hamlets render in a smaller, muted UPPERCASE "minor" style
-// (createPlaceLabelIcon) so they read as secondary to the town names.
+// priority used when two labels would collide (lower wins). Each type maps
+// to a label size level (PLACE_TYPE_LEVEL / createPlaceLabelIcon): city
+// biggest, towns next, villages smaller, and suburbs/neighbourhoods/hamlets
+// as small muted UPPERCASE text — same hierarchy as Google Maps.
 const PLACE_TYPE_MIN_ZOOM = {
   city: 11,
   town: 11,
@@ -48,7 +49,18 @@ const PLACE_TYPE_PRIORITY = {
   hamlet: 4,
 };
 
-const MINOR_PLACE_TYPES = new Set(["neighbourhood", "hamlet"]);
+const PLACE_TYPE_LEVEL = {
+  city: "city",
+  town: "town",
+  village: "village",
+  suburb: "locality",
+  neighbourhood: "locality",
+  hamlet: "locality",
+};
+
+function labelStyle(place) {
+  return PLACE_LABEL_STYLES[PLACE_TYPE_LEVEL[place.place_type] ?? "village"];
+}
 
 function isPlaceVisibleAtZoom(place, zoom) {
   const minZoom = PLACE_TYPE_MIN_ZOOM[place.place_type];
@@ -74,13 +86,13 @@ function isPlaceVisibleAtZoom(place, zoom) {
 // a uniform radius assumed. Treating each label as a small rectangle and
 // checking for actual rectangle overlap (with padding) is correct regardless
 // of how long any individual name is.
-const AVG_CHAR_WIDTH_PX = 7; // rough estimate for the 12px/weight-700 label font
-const MINOR_AVG_CHAR_WIDTH_PX = 7; // 10px uppercase + letter-spacing comes out about the same
+// Per-level character width and line height live with the label styles in
+// mapIcons.jsx (PLACE_LABEL_STYLES), since they depend on each font size.
 // No background box anymore (see createPlaceLabelIcon) — this is just a
 // small allowance for the text-shadow "outline"'s own blur radius, which
 // extends a couple px past the glyphs themselves.
 const LABEL_HALO_PX = 3;
-const LABEL_HEIGHT_PX = 15 + LABEL_HALO_PX * 2;
+
 // Minimum breathing room enforced between two boxes — deliberately larger
 // than the couple of px true visual breathing room needs, since every width
 // figure feeding into this (label text, POI pin+label, flat chip) is itself
@@ -89,10 +101,15 @@ const LABEL_HEIGHT_PX = 15 + LABEL_HALO_PX * 2;
 // slip through as "far enough apart" when its real rendered width is a bit
 // wider than the character-count estimate assumed.
 const LABEL_PADDING_PX = 14;
+// Height used for flat-badge and POI zones, which have no label style.
+const DEFAULT_ZONE_HEIGHT_PX = 21;
 
 function estimatedLabelWidth(place) {
-  const charWidth = MINOR_PLACE_TYPES.has(place.place_type) ? MINOR_AVG_CHAR_WIDTH_PX : AVG_CHAR_WIDTH_PX;
-  return place.name.length * charWidth + LABEL_HALO_PX * 2;
+  return place.name.length * labelStyle(place).charWidth + LABEL_HALO_PX * 2;
+}
+
+function estimatedLabelHeight(place) {
+  return labelStyle(place).height + LABEL_HALO_PX * 2;
 }
 
 // FlatsLayer clusters flats within 60px of each other into one chip
@@ -130,7 +147,7 @@ function approximateFlatOccupiedZones(flats, map, zoom) {
         used[j] = true;
       }
     }
-    zones.push({ x: sumX / count, y: sumY / count, width: FLAT_ZONE_WIDTH_PX });
+    zones.push({ x: sumX / count, y: sumY / count, width: FLAT_ZONE_WIDTH_PX, height: DEFAULT_ZONE_HEIGHT_PX });
   }
 
   return zones;
@@ -142,6 +159,7 @@ function approximateFlatOccupiedZones(flats, map, zoom) {
 // spatially thinned by their own 55px-spacing declutter pass), so each one
 // is its own zone rather than merged like flat chips are.
 const POI_ICON_WIDTH_PX = 26;
+const AVG_CHAR_WIDTH_PX = 7; // POI labels are 12px text
 
 function estimatedPoiZoneWidth(name) {
   return POI_ICON_WIDTH_PX + name.length * AVG_CHAR_WIDTH_PX;
@@ -159,7 +177,7 @@ function approximatePoiOccupiedZones(pois, map, zoom) {
     .filter((p) => p.category === "school" || (activeTier > 0 && (CATEGORY_TIER[p.category] ?? 5) <= activeTier))
     .map((p) => {
       const point = map.project([p.lat, p.lng], zoom);
-      return { x: point.x, y: point.y, width: estimatedPoiZoneWidth(p.name) };
+      return { x: point.x, y: point.y, width: estimatedPoiZoneWidth(p.name), height: DEFAULT_ZONE_HEIGHT_PX };
     });
 }
 
@@ -194,6 +212,7 @@ function declutterPlaces(places, occupiedZones, map, zoom) {
   for (const place of sorted) {
     const point = map.project([place.lat, place.lng], zoom);
     const width = estimatedLabelWidth(place);
+    const height = estimatedLabelHeight(place);
     const cellX = Math.floor(point.x / GRID_CELL_PX);
     const cellY = Math.floor(point.y / GRID_CELL_PX);
 
@@ -204,7 +223,7 @@ function declutterPlaces(places, occupiedZones, map, zoom) {
         if (!bucket) continue;
         for (const other of bucket) {
           const overlapsX = Math.abs(point.x - other.x) < (width + other.width) / 2 + LABEL_PADDING_PX;
-          const overlapsY = Math.abs(point.y - other.y) < LABEL_HEIGHT_PX + LABEL_PADDING_PX;
+          const overlapsY = Math.abs(point.y - other.y) < (height + other.height) / 2 + LABEL_PADDING_PX;
           if (overlapsX && overlapsY) {
             tooClose = true;
             break;
@@ -214,7 +233,7 @@ function declutterPlaces(places, occupiedZones, map, zoom) {
     }
     if (tooClose) continue;
 
-    addToGrid({ x: point.x, y: point.y, width });
+    addToGrid({ x: point.x, y: point.y, width, height });
     kept.push(place);
   }
 
@@ -248,7 +267,7 @@ export default function PlaceLabelsLayer({ places, flats = [], pois = [] }) {
 
   const icons = useMemo(
     () => Object.fromEntries(
-        declutteredPlaces.map((p) => [p.id, createPlaceLabelIcon(p.name, { minor: MINOR_PLACE_TYPES.has(p.place_type) })])
+        declutteredPlaces.map((p) => [p.id, createPlaceLabelIcon(p.name, { level: PLACE_TYPE_LEVEL[p.place_type] })])
       ),
     [declutteredPlaces]
   );

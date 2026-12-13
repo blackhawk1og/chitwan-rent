@@ -256,9 +256,20 @@ export function createLabeledPoiIcon(IconComponent, label, { bg = "#38bdf8", glo
 // shadow "outline" has no such cost (text-shadow is cheap, no live
 // background sampling) and still reads clearly over the dark/satellite
 // tiles, road lines, and CARTO's own label overlay underneath.
-// minor = neighbourhood/hamlet: smaller, muted, UPPERCASE with letter
-// spacing (Google Maps style), so it reads as secondary to town names.
-export function createPlaceLabelIcon(name, { minor = false } = {}) {
+// Place-name label, in a Google-Maps-like size hierarchy so the main areas
+// stand out: the city biggest, towns next, villages smaller, and small
+// localities (suburbs/neighbourhoods/hamlets) as small muted UPPERCASE text.
+// PLACE_LABEL_STYLES is exported so PlaceLabelsLayer can estimate each
+// label's width for its overlap check.
+export const PLACE_LABEL_STYLES = {
+  city: { fontSize: 17, fontWeight: 800, letterSpacing: 0.2, uppercase: false, color: "#ffffff", charWidth: 10.5, height: 22 },
+  town: { fontSize: 14, fontWeight: 700, letterSpacing: 0.2, uppercase: false, color: "#ffffff", charWidth: 8.5, height: 18 },
+  village: { fontSize: 13, fontWeight: 600, letterSpacing: 0.1, uppercase: false, color: "rgba(255,255,255,0.92)", charWidth: 7.5, height: 17 },
+  locality: { fontSize: 10, fontWeight: 600, letterSpacing: 0.9, uppercase: true, color: "rgba(255,255,255,0.68)", charWidth: 7, height: 14 },
+};
+
+export function createPlaceLabelIcon(name, { level = "village" } = {}) {
+  const st = PLACE_LABEL_STYLES[level] ?? PLACE_LABEL_STYLES.village;
   const html = renderToStaticMarkup(
     <div style={{ position: "relative", width: 0, height: 0 }}>
       <span
@@ -269,11 +280,11 @@ export function createPlaceLabelIcon(name, { minor = false } = {}) {
           transform: "translate(-50%, -50%)",
           whiteSpace: "nowrap",
           pointerEvents: "none",
-          fontSize: minor ? 10 : 12,
-          fontWeight: minor ? 600 : 700,
-          letterSpacing: minor ? 0.8 : 0.2,
-          textTransform: minor ? "uppercase" : "none",
-          color: minor ? "rgba(255,255,255,0.72)" : "#ffffff",
+          fontSize: st.fontSize,
+          fontWeight: st.fontWeight,
+          letterSpacing: st.letterSpacing,
+          textTransform: st.uppercase ? "uppercase" : "none",
+          color: st.color,
           fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
           textShadow:
             "-1.5px -1.5px 2.5px rgba(0,0,0,0.9), 1.5px -1.5px 2.5px rgba(0,0,0,0.9), -1.5px 1.5px 2.5px rgba(0,0,0,0.9), 1.5px 1.5px 2.5px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.75)",
