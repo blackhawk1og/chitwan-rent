@@ -129,7 +129,7 @@ visits).
 | `FlatsLayer.jsx` | Flat listing markers — clustered (`react-leaflet-cluster`), rendered as compact "3BHK · 22K · ★4.0" chips that shrink further at higher zoom (`FLAT_CHIP_ZOOM_SCALE`). Cluster clicks go through `lib/clusterBehavior.js`'s `createClusterClickHandler`, not the library's own default handler — a cluster whose flats sit at (near-)identical coordinates and will never visually separate, even at max zoom, shows `NearbyFlatsModal.jsx` (a plain tap-to-select list) after one zoom-in click, instead of spiderfying overlapping chips apart. |
 | `PlaceLabelsLayer.jsx` | Locality name labels (villages/towns/suburbs/neighbourhoods/hamlets, from the `places` gazetteer) — its own per-type first zoom (`PLACE_TYPE_MIN_ZOOM`: city/town from 11, village/suburb/locality from the default zoom 12, neighbourhood/hamlet from 14) and collision priority (`PLACE_TYPE_PRIORITY`), deliberately not merged into `poiTiers.js` since places are a different dataset; neighbourhoods/hamlets render in a smaller muted uppercase "minor" style, plus a from-scratch spatial decluttering pass that estimates label/chip/POI-pin widths and drops any label that would overlap an already-kept one or a flat chip/POI pin. Rendered below flat chips and POI pins in z-order. |
 | `SeekersLayer.jsx` | Seeker-pin markers, clustered. *Currently unmounted* — the map-visibility toggle for this layer was removed from the UI, but the component, the underlying data fetch, and the "Drop a Seeker Pin" submission flow are all still fully intact for when it's re-enabled. |
-| `ToletSpotsLayer.jsx` | To-let board pins — orange "To-Let" pills with a calendar glyph and a pointed tail (`createToLetPillIcon`), clustered via `MarkerClusterGroup` exactly like `FlatsLayer` but with a single-line `"<n> TO-LET"` badge. Zoom-gated: nothing renders below `TOLET_SPOTS_MIN_ZOOM` (14, i.e. two steps past the default district view), so the opening map stays clear of them. A pin click goes straight to `ToletSpotDetailCard` — no intermediate `ListingChip` step. See "To-Let spotting" below. |
+| `ToletSpotsLayer.jsx` | To-let board pins — violet (#7C3AED) "To-Let" pills with a calendar glyph and a pointed tail (`createToLetPillIcon`), each shown on its own (not clustered). Zoom-gated: nothing renders below `TOLET_SPOTS_MIN_ZOOM` (14, i.e. two steps past the default district view), so the opening map stays clear of them. A pin click goes straight to `ToletSpotDetailCard` — no intermediate `ListingChip` step. See "To-Let spotting" below. |
 | `BusRoutesLayer.jsx` | Renders each bus route as a colored polyline with a name tooltip. |
 | `PoisLayer.jsx` | Schools/colleges. Schools are exempt from the zoom-tier system (always visible) and use a *proportional* "halfway" label-reveal rule (`getHalfwayLabelZoom`); colleges follow the same flat tier system as every other POI category. Sister institutions on one campus (same main name word, within 500 m — e.g. the three "Narayani …" schools) show as one grouped pin ("Narayani · 3 schools") below zoom 17, split into individual pins from zoom 17; tapping a group pin zooms in to it. |
 | `GeneralPoisLayer.jsx` | Restaurants, cafes, hospitals/clinics, pharmacies, temples, landmarks — zoom-tier gated (see `poiTiers.js`), spatially decluttered so dense areas don't overlap, icon+label always render together (no separate label delay). |
@@ -510,9 +510,9 @@ at all no matter how far you zoomed. That was the actual cause of a
 hidden. `useToletSpots()` now always fetches, and `DEFAULT_FILTERS` has no
 `showToletBoards` key at all.
 
-Nearby pins cluster through `MarkerClusterGroup` the same way flats do, with
-a single-line `"<n> TO-LET"` badge (`createClusterBadgeIcon` collapses to a
-compact one-line layout when no `line2` is passed).
+Every board is its own pin — to-let spots are deliberately not clustered
+(no "<n> TO-LET" group badge); they only render from zoom 14, where boards
+are far enough apart to read individually.
 
 **Reporting and auto-removal.** `POST /api/tolet-spots/:id/report`
 (`requireAuth`) is the "Board gone / wrong" action. Unlike flats' own report

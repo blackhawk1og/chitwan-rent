@@ -42,8 +42,7 @@ export function createDotIcon(IconComponent, { bg = "#7c3aed", size = 28 } = {})
 // as part of the map and keeps its original solid-color styling untouched.
 export function createClusterBadgeIcon({ line1, line2, tone = "light" }) {
   const isLight = tone === "light";
-  // "tolet" = the To-Let cluster, same teal as the To-Let pill below.
-  const bg = isLight ? "rgba(21,22,38,0.92)" : tone === "tolet" ? TOLET_PILL_BG : "rgba(20,184,166,0.97)";
+  const bg = isLight ? "rgba(21,22,38,0.92)" : "rgba(20,184,166,0.97)";
   const line1Color = isLight ? "#f5f5f7" : "#ffffff";
   const line2Color = isLight ? "#9ca3af" : "rgba(255,255,255,0.85)";
   const border = isLight ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.06)";
@@ -572,10 +571,8 @@ export function createFlatInfoChipIcon({ bhk, rent, rating, gated, listingType, 
 // marker type (not swapped per category like createDotIcon/createPoiPinIcon
 // above), so — like createYourPinIcon/createSearchResultPinIcon — its icon
 // glyph is hardcoded here rather than taking an IconComponent param.
-// Teal: the one hue nothing else on the map uses (flats are blue/amber,
-// landmarks red/orange/purple/green, the search pin pink), so a To-Let board
-// never reads as a flat or a landmark. White text stays readable on it.
-const TOLET_PILL_BG = "#0d9488";
+// Violet — the app's own accent colour, chosen by the owner. White text.
+const TOLET_PILL_BG = "#7C3AED";
 const TOLET_PILL_TAIL_HEIGHT_PX = 6;
 
 export function createToLetPillIcon() {

@@ -7,6 +7,14 @@ export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
+// The database (Neon in production) can close connections at any time, e.g.
+// idle ones. pg reports that as an 'error' event on the pool, and an
+// unhandled 'error' event crashes the whole Node process — log it instead;
+// the pool replaces the dead connection on the next query.
+pool.on("error", (err) => {
+  console.error("Idle database connection error:", err.message);
+});
+
 export const query = (text, params) => pool.query(text, params);
 
 // Nothing in this app has needed a multi-statement transaction before this
@@ -18,15 +26,29 @@ export const query = (text, params) => pool.query(text, params);
 // data half-deleted if one statement fails partway through.
 export async function withTransaction(fn) {
   const client = await pool.connect();
+  // A connection dropped mid-transaction is reported both as a rejected
+  // query AND as an 'error' event on the client; without a listener that
+  // event crashes the process instead of letting the rejection propagate.
+  const onClientError = (err) => console.error("Database connection error during transaction:", err.message);
+  client.on("error", onClientError);
+  let connectionBroken = false;
   try {
     await client.query("BEGIN");
     const result = await fn(client);
     await client.query("COMMIT");
     return result;
   } catch (err) {
-    await client.query("ROLLBACK");
+    // If the connection itself is gone, ROLLBACK fails too — the server
+    // rolls the transaction back on its own then. Don't let that second
+    // error hide the original one.
+    await client.query("ROLLBACK").catch(() => {
+      connectionBroken = true;
+    });
     throw err;
   } finally {
-    client.release();
+    client.off("error", onClientError);
+    // Passing true destroys a broken connection instead of returning it to
+    // the pool for reuse.
+    client.release(connectionBroken);
   }
 }

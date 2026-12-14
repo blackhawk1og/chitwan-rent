@@ -27,12 +27,17 @@ async function main() {
   const places = mergePlaces();
   console.log(`Merged ${places.length} places (OSM + GeoNames + fix-ups).`);
 
-  // One transaction: the table is never left half-empty if an insert fails.
+  // One transaction, so the table is never left half-empty if anything
+  // fails — and one multi-row INSERT (via unnest) instead of a round trip
+  // per row: ~900 separate inserts against the remote production database
+  // were slow enough for the connection to be dropped mid-way.
   await withTransaction(async (client) => {
     await client.query("DELETE FROM places");
-    for (const p of places) {
-      await client.query(`INSERT INTO places (name, place_type, lat, lng) VALUES ($1,$2,$3,$4)`, [p.name, p.placeType, p.lat, p.lng]);
-    }
+    await client.query(
+      `INSERT INTO places (name, place_type, lat, lng)
+       SELECT * FROM unnest($1::text[], $2::text[], $3::float8[], $4::float8[])`,
+      [places.map((p) => p.name), places.map((p) => p.placeType), places.map((p) => p.lat), places.map((p) => p.lng)]
+    );
   });
 
   console.log(`Seeded ${places.length} places.`);

@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Marker, useMap, useMapEvents } from "react-leaflet";
-import MarkerClusterGroup from "react-leaflet-cluster";
-import { createToLetPillIcon, createClusterBadgeIcon } from "../lib/mapIcons.jsx";
+import { createToLetPillIcon } from "../lib/mapIcons.jsx";
 
 // To-Let pins only reveal once zoomed in past the default whole-district
 // view — same "don't clutter the default view" reasoning as the POI
@@ -17,19 +16,9 @@ export const TOLET_SPOTS_MIN_ZOOM = 14;
 // every pill looks identical, so one shared icon instance is enough.
 const toletIcon = createToLetPillIcon();
 
-// Nearby pins group into a cluster once zoomed in enough to render
-// individually — same MarkerClusterGroup + badge approach as FlatsLayer,
-// just a single "<count> TO-LET" line instead of flats' two-line "X flats" /
-// "AVLB X" — no line2 passed, so createClusterBadgeIcon collapses to its
-// compact one-line sizing automatically.
-function toletClusterIcon(cluster) {
-  const count = cluster.getChildCount();
-  return createClusterBadgeIcon({
-    line1: `${count} TO-LET`,
-    tone: "tolet",
-  });
-}
-
+// Every To-Let board shows as its own pin — no grouping into "N TO-LET"
+// cluster badges. They only appear from TOLET_SPOTS_MIN_ZOOM, where boards
+// are already far enough apart to read individually.
 export default function ToletSpotsLayer({ spots, onSelect }) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
@@ -46,12 +35,7 @@ export default function ToletSpotsLayer({ spots, onSelect }) {
   );
 
   return (
-    <MarkerClusterGroup
-      iconCreateFunction={toletClusterIcon}
-      maxClusterRadius={60}
-      spiderfyOnMaxZoom
-      showCoverageOnHover={false}
-    >
+    <>
       {visibleSpots.map((spot) => (
         <Marker
           key={spot.id}
@@ -60,6 +44,6 @@ export default function ToletSpotsLayer({ spots, onSelect }) {
           eventHandlers={{ click: () => onSelect(spot) }}
         />
       ))}
-    </MarkerClusterGroup>
+    </>
   );
 }
