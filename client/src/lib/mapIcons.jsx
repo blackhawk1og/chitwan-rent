@@ -92,27 +92,23 @@ const POI_PIN_PATH =
 // Centre of the pin's round head, in the same 24x32 viewBox.
 const POI_BADGE_CENTER = { x: 12, y: 12 };
 
-// Google-Maps-style POI pin: a solid teardrop in the category colour with a
-// slightly darker outline and a white glyph in its head; the name (labelled
-// variant) sits to the right in a lighter shade of the same colour with a
-// dark halo, no background box.
+// Google-Maps-style landmark marker: a small circle in the category colour
+// with a thin white ring and a soft shadow (so it reads as a raised badge,
+// not a flat dot), a white glyph centred in it, and — for the labelled
+// variant — the name beside it in a lighter tint of the same colour with a
+// dark halo, wrapping to at most two lines. The circle is centred on the
+// place's coordinate.
 //
-// glow=true swaps the pin's static drop-shadow for a 2-blink glow animation
-// (pin-glow-blink, see tailwind.config.js) — used to draw attention to pins
-// that just appeared (e.g. right when a POI layer is switched on).
-// 21x28 is exactly 7/8 of the 24x32 viewBox, so the pin scales uniformly
-// and its round head is centred at (10.5, 10.5). The glyph sits in a 13px
-// box at whole-pixel offsets (4, 4) — centre (10.5, 10.5) too — so the
-// icon and the pin are rounded to pixels the same way and the icon stays
-// dead centre in the head. (At 22x29 the head centre was 10.875px and the
-// two were rounded differently, nudging icons off-centre.)
-const POI_PIN_WIDTH = 21;
-const POI_PIN_HEIGHT = 28;
-const POI_SCALE = POI_PIN_WIDTH / 24;
-const POI_HEAD_CENTER_Y = POI_BADGE_CENTER.y * POI_SCALE; // 10.5
-const POI_GLYPH_BOX = 13;
-const POI_GLYPH_SIZE = 11;
-const POI_GLYPH_BOX_TOP = POI_HEAD_CENTER_Y - POI_GLYPH_BOX / 2; // 4
+// Sizes are chosen so everything lands on whole pixels: a 20px circle has
+// its centre at 10px, and the 12px glyph box sits at 4px — so the icon is
+// exactly centred (no sub-pixel rounding drift).
+//
+// glow=true adds a 2-blink glow animation (pin-glow-blink, see
+// tailwind.config.js) — used to draw attention to markers that just appeared.
+const POI_DOT_SIZE = 20;
+const POI_RING_PX = 1.5;
+const POI_GLYPH_SIZE = 12;
+const POI_LABEL_MAX_WIDTH = 150;
 
 function hexToRgb(hex) {
   const n = parseInt(hex.replace("#", ""), 16);
@@ -130,32 +126,35 @@ function shade(hex, amount) {
 const POI_LABEL_HALO =
   "-1.5px -1.5px 2px rgba(0,0,0,0.95), 1.5px -1.5px 2px rgba(0,0,0,0.95), -1.5px 1.5px 2px rgba(0,0,0,0.95), 1.5px 1.5px 2px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)";
 
-function poiPin(IconComponent, color, glow) {
+function poiDot(IconComponent, color, glow) {
   return (
-    <div style={{ position: "relative", width: POI_PIN_WIDTH, height: POI_PIN_HEIGHT, flexShrink: 0 }}>
-      <svg
-        width={POI_PIN_WIDTH}
-        height={POI_PIN_HEIGHT}
-        viewBox="0 0 24 32"
-        className={glow ? "chitwan-poi-pin animate-pin-glow-blink" : "chitwan-poi-pin"}
-        // z-index:0 is deliberate: `filter` makes this SVG its own stacking
-        // context, which otherwise could paint over the glyph layer below
-        // (what once made the hospital "H" invisible).
-        style={{ position: "absolute", top: 0, left: 0, zIndex: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.6))" }}
-      >
-        <path d={POI_PIN_PATH} fill={color} stroke={shade(color, -0.35)} strokeWidth="1.2" />
-      </svg>
+    <div
+      className={glow ? "chitwan-poi-pin animate-pin-glow-blink" : "chitwan-poi-pin"}
+      style={{
+        position: "relative",
+        width: POI_DOT_SIZE,
+        height: POI_DOT_SIZE,
+        boxSizing: "border-box",
+        borderRadius: "50%",
+        // Slightly lighter at the top, like a lit badge, instead of a flat fill.
+        background: `linear-gradient(180deg, ${shade(color, 0.12)} 0%, ${color} 60%, ${shade(color, -0.08)} 100%)`,
+        border: `${POI_RING_PX}px solid #ffffff`,
+        boxShadow: "0 1px 3px rgba(0,0,0,0.55), 0 0 0 0.5px rgba(0,0,0,0.25)",
+        flexShrink: 0,
+      }}
+      data-color={color}
+    >
       <div
         style={{
           position: "absolute",
-          top: POI_GLYPH_BOX_TOP,
-          left: (POI_PIN_WIDTH - POI_GLYPH_BOX) / 2,
-          width: POI_GLYPH_BOX,
-          height: POI_GLYPH_BOX,
+          // Centre of the circle's content box (inside the ring).
+          top: (POI_DOT_SIZE - POI_GLYPH_SIZE) / 2 - POI_RING_PX,
+          left: (POI_DOT_SIZE - POI_GLYPH_SIZE) / 2 - POI_RING_PX,
+          width: POI_GLYPH_SIZE,
+          height: POI_GLYPH_SIZE,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          zIndex: 1,
         }}
       >
         <IconComponent size={POI_GLYPH_SIZE} color="#ffffff" style={{ display: "block" }} />
@@ -164,36 +163,42 @@ function poiPin(IconComponent, color, glow) {
   );
 }
 
-// Icon-only pin — used below the label-reveal zoom.
+// Icon-only marker — used below the label-reveal zoom.
 export function createPoiPinIcon(IconComponent, { bg = "#38bdf8", glow = false } = {}) {
-  const html = renderToStaticMarkup(poiPin(IconComponent, bg, glow));
+  const html = renderToStaticMarkup(poiDot(IconComponent, bg, glow));
   return L.divIcon({
     html,
     className: "chitwan-pin-icon",
-    iconSize: [POI_PIN_WIDTH, POI_PIN_HEIGHT],
-    // Bottom tip, not the shape's center — see POI_PIN_PATH comment above.
-    iconAnchor: [POI_PIN_WIDTH / 2, POI_PIN_HEIGHT],
+    iconSize: [POI_DOT_SIZE, POI_DOT_SIZE],
+    iconAnchor: [POI_DOT_SIZE / 2, POI_DOT_SIZE / 2],
   });
 }
 
-// Pin + name, baked into one marker — used for POIs (schools/colleges,
+// Marker + name, baked into one icon — used for POIs (schools/colleges,
 // general POIs) once zoomed in far enough to show names.
 export function createLabeledPoiIcon(IconComponent, label, { bg = "#38bdf8", glow = false } = {}) {
   const html = renderToStaticMarkup(
-    <div style={{ position: "relative", width: POI_PIN_WIDTH, height: POI_PIN_HEIGHT }}>
-      {poiPin(IconComponent, bg, glow)}
+    <div style={{ position: "relative", width: POI_DOT_SIZE, height: POI_DOT_SIZE }}>
+      {poiDot(IconComponent, bg, glow)}
       <span
         className="chitwan-poi-label"
         style={{
           position: "absolute",
-          left: POI_PIN_WIDTH + 3,
-          top: POI_HEAD_CENTER_Y,
+          left: POI_DOT_SIZE + 4,
+          top: POI_DOT_SIZE / 2,
           transform: "translateY(-50%)",
+          width: "max-content",
+          maxWidth: POI_LABEL_MAX_WIDTH,
           fontSize: 12,
+          lineHeight: "14px",
           fontWeight: 600,
           color: shade(bg, 0.35),
           textShadow: POI_LABEL_HALO,
-          whiteSpace: "nowrap",
+          // Up to two lines, then "…" — like Google's long venue names.
+          display: "-webkit-box",
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical",
+          overflow: "hidden",
           pointerEvents: "none",
           fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
         }}
@@ -206,10 +211,9 @@ export function createLabeledPoiIcon(IconComponent, label, { bg = "#38bdf8", glo
   return L.divIcon({
     html,
     className: "chitwan-pin-icon",
-    iconSize: [POI_PIN_WIDTH, POI_PIN_HEIGHT],
-    // The pin's bottom tip sits on the point; the label hangs off to the
-    // right without moving it.
-    iconAnchor: [POI_PIN_WIDTH / 2, POI_PIN_HEIGHT],
+    iconSize: [POI_DOT_SIZE, POI_DOT_SIZE],
+    // The circle is centred on the point; the label hangs off to the right.
+    iconAnchor: [POI_DOT_SIZE / 2, POI_DOT_SIZE / 2],
   });
 }
 

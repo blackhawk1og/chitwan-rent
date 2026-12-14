@@ -67,50 +67,75 @@ export const GENERAL_POI_CATEGORIES = Object.keys(CATEGORY_TIER)
   .filter((c) => c !== "school" && c !== "college")
   .join(",");
 
-// Minimum on-screen spacing (px) enforced between pins so the map doesn't
-// render overlapping/stacked icons in dense areas. Real Google Maps never
-// shows every single POI at once — it thins to a readable, evenly-spaced
-// set that favors more prominent categories over minor ones when two pins
-// are too close together to both show. This declutter pass is what
-// implements that; it does not touch PoisLayer.jsx (schools/colleges),
-// which intentionally still renders every pin.
-const MIN_PIN_SPACING_PX = 55;
+// Declutter so the map never shows overlapping markers or names in dense
+// areas. Real Google Maps never shows every POI at once — it thins to a
+// readable set where no two names overlap, favouring more prominent
+// categories when two collide. Doesn't touch PoisLayer.jsx (schools/
+// colleges), which intentionally still renders every pin.
+//
+// Each kept marker claims the box its circle *and* its name cover (see
+// createLabeledPoiIcon: 20px circle centred on the point, name starting 4px
+// to its right, max 150px wide, one or two 14px lines). A candidate is
+// dropped if its box touches an already-kept one — distance alone let long
+// names run into each other.
+const DOT_PX = 20;
+const LABEL_GAP_PX = 4;
+const LABEL_MAX_WIDTH_PX = 150;
+const LABEL_CHAR_PX = 6.8; // rough width of a 12px/600 character
+const LINE_PX = 14;
+const BOX_PADDING_PX = 6;
+const GRID_CELL_PX = 200; // wider than the widest box, so a 3x3 scan is enough
 
-// Greedy, tier-priority spatial thinning: walks candidates most-important
-// first (lower tier number) and keeps a pin only if it isn't within
-// MIN_PIN_SPACING_PX of an already-kept pin. A grid bucket keyed by cell
-// (sized to the spacing threshold) keeps this roughly O(n) instead of
-// O(n^2) — only the 3x3 neighborhood of cells around a candidate can
-// possibly contain a conflicting point.
+function poiBox(poi, point) {
+  const textWidth = poi.name.length * LABEL_CHAR_PX;
+  const width = Math.min(textWidth, LABEL_MAX_WIDTH_PX);
+  const lines = textWidth > LABEL_MAX_WIDTH_PX ? 2 : 1;
+  const half = Math.max(DOT_PX, lines * LINE_PX) / 2;
+  return {
+    left: point.x - DOT_PX / 2,
+    right: point.x + DOT_PX / 2 + LABEL_GAP_PX + width,
+    top: point.y - half,
+    bottom: point.y + half,
+  };
+}
+
+function boxesTouch(a, b) {
+  return (
+    a.left < b.right + BOX_PADDING_PX &&
+    b.left < a.right + BOX_PADDING_PX &&
+    a.top < b.bottom + BOX_PADDING_PX &&
+    b.top < a.bottom + BOX_PADDING_PX
+  );
+}
+
+// Greedy, tier-priority thinning: walks candidates most-important first
+// (lower tier number) and keeps one only if its box is clear. A grid keyed
+// by cell keeps this roughly O(n) — only the 3x3 neighbourhood of cells
+// around a candidate can hold a box that touches it.
 function declutterPois(pois, map, zoom) {
   const sorted = [...pois].sort((a, b) => (CATEGORY_TIER[a.category] ?? 5) - (CATEGORY_TIER[b.category] ?? 5));
 
-  const grid = new Map(); // "cellX,cellY" -> [{x,y}]
+  const grid = new Map(); // "cellX,cellY" -> [box]
   const kept = [];
 
   for (const poi of sorted) {
     const point = map.project([poi.lat, poi.lng], zoom);
-    const cellX = Math.floor(point.x / MIN_PIN_SPACING_PX);
-    const cellY = Math.floor(point.y / MIN_PIN_SPACING_PX);
+    const box = poiBox(poi, point);
+    const cellX = Math.floor(point.x / GRID_CELL_PX);
+    const cellY = Math.floor(point.y / GRID_CELL_PX);
 
-    let tooClose = false;
-    for (let dx = -1; dx <= 1 && !tooClose; dx++) {
-      for (let dy = -1; dy <= 1 && !tooClose; dy++) {
+    let blocked = false;
+    for (let dx = -1; dx <= 1 && !blocked; dx++) {
+      for (let dy = -1; dy <= 1 && !blocked; dy++) {
         const bucket = grid.get(`${cellX + dx},${cellY + dy}`);
-        if (!bucket) continue;
-        for (const p of bucket) {
-          if (Math.hypot(p.x - point.x, p.y - point.y) < MIN_PIN_SPACING_PX) {
-            tooClose = true;
-            break;
-          }
-        }
+        if (bucket && bucket.some((other) => boxesTouch(box, other))) blocked = true;
       }
     }
-    if (tooClose) continue;
+    if (blocked) continue;
 
     const key = `${cellX},${cellY}`;
     if (!grid.has(key)) grid.set(key, []);
-    grid.get(key).push(point);
+    grid.get(key).push(box);
     kept.push(poi);
   }
 
