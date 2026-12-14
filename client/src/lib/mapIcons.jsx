@@ -100,11 +100,19 @@ const POI_BADGE_CENTER = { x: 12, y: 12 };
 // glow=true swaps the pin's static drop-shadow for a 2-blink glow animation
 // (pin-glow-blink, see tailwind.config.js) — used to draw attention to pins
 // that just appeared (e.g. right when a POI layer is switched on).
-const POI_PIN_WIDTH = 22;
-const POI_PIN_HEIGHT = 29;
-// Centre of the pin's round head, in px from the top (head circle is
-// centred at y=12 of the 24x32 viewBox).
-const POI_HEAD_CENTER_Y = (POI_BADGE_CENTER.y / 32) * POI_PIN_HEIGHT;
+// 21x28 is exactly 7/8 of the 24x32 viewBox, so the pin scales uniformly
+// and its round head is centred at (10.5, 10.5). The glyph sits in a 13px
+// box at whole-pixel offsets (4, 4) — centre (10.5, 10.5) too — so the
+// icon and the pin are rounded to pixels the same way and the icon stays
+// dead centre in the head. (At 22x29 the head centre was 10.875px and the
+// two were rounded differently, nudging icons off-centre.)
+const POI_PIN_WIDTH = 21;
+const POI_PIN_HEIGHT = 28;
+const POI_SCALE = POI_PIN_WIDTH / 24;
+const POI_HEAD_CENTER_Y = POI_BADGE_CENTER.y * POI_SCALE; // 10.5
+const POI_GLYPH_BOX = 13;
+const POI_GLYPH_SIZE = 11;
+const POI_GLYPH_BOX_TOP = POI_HEAD_CENTER_Y - POI_GLYPH_BOX / 2; // 4
 
 function hexToRgb(hex) {
   const n = parseInt(hex.replace("#", ""), 16);
@@ -140,17 +148,17 @@ function poiPin(IconComponent, color, glow) {
       <div
         style={{
           position: "absolute",
-          top: POI_HEAD_CENTER_Y - 7,
-          left: 0,
-          width: POI_PIN_WIDTH,
-          height: 14,
+          top: POI_GLYPH_BOX_TOP,
+          left: (POI_PIN_WIDTH - POI_GLYPH_BOX) / 2,
+          width: POI_GLYPH_BOX,
+          height: POI_GLYPH_BOX,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           zIndex: 1,
         }}
       >
-        <IconComponent size={12} color="#ffffff" />
+        <IconComponent size={POI_GLYPH_SIZE} color="#ffffff" style={{ display: "block" }} />
       </div>
     </div>
   );

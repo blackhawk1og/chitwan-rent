@@ -2,6 +2,12 @@ import { useMemo, useState } from "react";
 import { Marker, useMap, useMapEvents } from "react-leaflet";
 import { MdRestaurant, MdLocalCafe, MdLocalPharmacy, MdTempleBuddhist, MdAccountBalance, MdPlace } from "react-icons/md";
 import { FaCross, FaOm } from "react-icons/fa";
+
+// Font Awesome glyphs fill their whole box, Material ones have padding
+// built in — drawn 2px smaller so a cross or Om looks the same size as the
+// other pin icons (2px keeps them on whole pixels, so still dead centre).
+const ChurchIcon = ({ size, ...rest }) => <FaCross size={size - 2} {...rest} />;
+const OmIcon = ({ size, ...rest }) => <FaOm size={size - 2} {...rest} />;
 import { createLabeledPoiIcon } from "../lib/mapIcons.jsx";
 import { CATEGORY_TIER, POI_COLOR, poiTierForZoom } from "../lib/poiTiers.js";
 
@@ -11,8 +17,12 @@ import { CATEGORY_TIER, POI_COLOR, poiTierForZoom } from "../lib/poiTiers.js";
 // Accepts the same {size, color} props every other icon component here
 // does, so it drops into createLabeledPoiIcon unchanged.
 function HospitalLetterIcon({ size, color }) {
+  // Drawn as a shape, not a font letter, so it sits exactly in the centre
+  // of the pin head (a text "H" rides high by its font's own metrics).
   return (
-    <span style={{ fontSize: size, fontWeight: 800, color, lineHeight: 1, fontFamily: "Arial, sans-serif" }}>H</span>
+    <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: "block" }} aria-hidden="true">
+      <path d="M5 3h4v7h6V3h4v18h-4v-7H9v7H5z" fill={color} />
+    </svg>
   );
 }
 
@@ -45,8 +55,8 @@ const CATEGORY_STYLE = {
 // (mosques, gumbas, ambiguous names) — left as it was.
 function templeIconFor(name) {
   const lower = (name || "").toLowerCase();
-  if (lower.includes("church") || lower.includes("chruch")) return FaCross;
-  if (lower.includes("mandir") || lower.includes("temple") || (name || "").includes("मन्दिर")) return FaOm;
+  if (lower.includes("church") || lower.includes("chruch")) return ChurchIcon;
+  if (lower.includes("mandir") || lower.includes("temple") || (name || "").includes("मन्दिर")) return OmIcon;
   return MdTempleBuddhist;
 }
 
