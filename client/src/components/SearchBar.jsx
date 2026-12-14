@@ -1,17 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search, SlidersHorizontal, MapPin, Loader2 } from "lucide-react";
 import { CHITWAN_NOMINATIM_VIEWBOX } from "../lib/mapConfig.js";
-
-// Lowercases and strips diacritics/accents so e.g. "chandragiri" and a
-// future "Chandragiri" with combining marks are treated as equivalent —
-// belt-and-braces for Nepali place-name transliterations, even though
-// today's seeded area names are all plain ASCII.
-function normalize(s) {
-  return s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-}
+import { buildSearchIndex, searchPlaces } from "../lib/placeSearch.js";
 
 async function searchNominatim(q) {
   const url = new URL("https://nominatim.openstreetmap.org/search");
@@ -46,35 +36,12 @@ export default function SearchBar({
   const [nominatimResults, setNominatimResults] = useState([]);
   const [loadingNominatim, setLoadingNominatim] = useState(false);
 
-  const localMatches = useMemo(() => {
-    const q = normalize(value.trim());
-    if (!q) return [];
-
-    // Candidates keyed by normalized name so a name appearing in both
-    // sources collapses to one entry — `places` (real OSM villages/towns/
-    // suburbs/etc.) is merged in AFTER `areas` (flat listing locations,
-    // some still backed by only an approximate seed centroid) so it wins
-    // the collision, giving the more accurate real-world coordinate.
-    const byName = new Map();
-    for (const a of areas) byName.set(normalize(a.area), { name: a.area, lat: a.lat, lng: a.lng });
-    for (const p of places) byName.set(normalize(p.name), { name: p.name, lat: p.lat, lng: p.lng });
-
-    // Exact match (the whole name, not just the typed prefix) ranks above a
-    // pure prefix match, which ranks above a mid-string substring match;
-    // ties broken alphabetically so results don't reorder based on
-    // incidental area-count/name sort order from the source lists.
-    const rank = (normalizedName) => {
-      if (normalizedName === q) return 0;
-      if (normalizedName.startsWith(q)) return 1;
-      return 2;
-    };
-
-    return [...byName.entries()]
-      .filter(([normalizedName]) => normalizedName.includes(q))
-      .sort(([nameA, a], [nameB, b]) => rank(nameA) - rank(nameB) || a.name.localeCompare(b.name))
-      .slice(0, 6)
-      .map(([, c]) => ({ label: c.name, lat: Number(c.lat), lng: Number(c.lng), source: "local" }));
-  }, [value, areas, places]);
+  // Every known place name — shown places, search-only localities from
+  // GeoNames (e.g. Kailashnagar) and flat listing areas — matched with
+  // spelling-tolerant search (see lib/placeSearch.js). Built once per data
+  // change, searched per keystroke.
+  const searchIndex = useMemo(() => buildSearchIndex(areas, places), [areas, places]);
+  const localMatches = useMemo(() => searchPlaces(value, searchIndex, 8), [value, searchIndex]);
 
   useEffect(() => {
     const q = value.trim();
@@ -145,7 +112,10 @@ export default function SearchBar({
                   className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-text-primary transition hover:bg-white/5"
                 >
                   <MapPin size={14} className="shrink-0 text-text-muted" />
-                  <span className="truncate">{s.label}</span>
+                  <span className="min-w-0 truncate">
+                    {s.label}
+                    {s.sublabel && <span className="ml-1.5 text-xs text-text-muted">{s.sublabel}</span>}
+                  </span>
                 </button>
               ))
             )}

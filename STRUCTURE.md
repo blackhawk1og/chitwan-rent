@@ -114,7 +114,7 @@ visits).
 | File | Purpose |
 |---|---|
 | `MapZoomGuard.jsx` | Computes and enforces a `minZoom` so the map can never zoom out past "whole Chitwan district visible" (viewport-dependent, not hardcoded). |
-| `SearchBar.jsx` | Search input + suggestions dropdown. Matches locally first (places gazetteer + flat `area` values, exact→prefix→substring ranked) and only falls back to a Nominatim geocoding call, hard-bounded to the Chitwan bbox, when there's no local hit. |
+| `SearchBar.jsx` | Search input + suggestions dropdown. Matches locally first via `lib/placeSearch.js` — every place in the gazetteer (including ~790 search-only GeoNames localities, `place_type = 'search'`, never drawn on the map) plus flat `area` values, with spelling-tolerant matching (spaces/punctuation ignored, sh/s, bh/b, ph/f, v/w/b, aa/a, chowk/chok, bazaar/bajar folded, 1–2 typos allowed), ranked exact → prefix → word start → substring → close spelling, then by place size; search-only results get a "near <town>" hint. Falls back to a Nominatim geocoding call, hard-bounded to the Chitwan bbox, only when there's no local hit. Picking a result flies the map there and drops the search pin. |
 | `TopNavPill.jsx` | The pill row: How to use / Avlb Flats / List My Flat / Find a Flat / Superheroes. Labels hide below `sm:` (640px) — icon-only on mobile. |
 | `IconStack.jsx` | Right-edge floating icon column: Spot a To-Let, Bus Routes, Schools, Satellite, More. Same label-hiding convention as `TopNavPill.jsx` below `sm:`. |
 | `StatusBanner.jsx` | Collapsed top-bar banner shared by the Avlb-Flats/List-My-Flat/Find-a-Flat "in progress" states. |

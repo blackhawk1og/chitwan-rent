@@ -8,11 +8,19 @@
 //      Feature code PPL (populated place) -> "village"; PPLL/PPLX (smaller
 //      locality) -> "locality" (small grey capitals on the map).
 //   3. The fix-up list (db/placeFixups.js) — renames, removals, additions.
+//   4. Search-only names: every other GeoNames locality, stored with
+//      place_type "search". The map never draws these (PlaceLabelsLayer has
+//      no zoom level for that type) but the search box finds them, so a
+//      small place like Kailashnagar can still be searched and pinned.
 import { readFileSync } from "node:fs";
 import { PLACE_FIXUPS } from "./placeFixups.js";
 import { cleanPlaceName, isRealPlaceName } from "./placesData.js";
 
 const DEDUPE_KM = 8;
+// A search-only name is skipped when a shown place has the same name within
+// SEARCH_SAME_PLACE_KM (it's the same place), and repeated search-only
+// copies within that distance collapse to one.
+const SEARCH_SAME_PLACE_KM = 2;
 
 function readJson(file) {
   return JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
@@ -62,6 +70,15 @@ export function mergePlaces(osmRows = readJson("./osmPlacesChitwan.json"), geoRo
   for (const g of keptGeo) result.push({ name: g.name, placeType: geonamesType(g.featureCode), lat: g.lat, lng: g.lng });
 
   for (const a of add) result.push({ name: cleanPlaceName(a.name), placeType: a.place_type, lat: a.lat, lng: a.lng });
+
+  const searchOnly = [];
+  for (const g of geoRows) {
+    const name = renamed(g.name);
+    const near = (p) => key(p.name) === key(name) && km(p, g) < SEARCH_SAME_PLACE_KM;
+    if (result.some(near) || searchOnly.some(near)) continue;
+    searchOnly.push({ name, placeType: "search", lat: g.lat, lng: g.lng });
+  }
+  result.push(...searchOnly);
 
   return result.filter((p) => isRealPlaceName(p.name) && !removed.has(key(p.name)));
 }
