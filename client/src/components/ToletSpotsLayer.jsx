@@ -26,7 +26,7 @@ function toletClusterIcon(cluster) {
   const count = cluster.getChildCount();
   return createClusterBadgeIcon({
     line1: `${count} TO-LET`,
-    tone: "light",
+    tone: "tolet",
   });
 }
 
