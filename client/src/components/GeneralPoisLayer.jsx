@@ -74,12 +74,15 @@ export const GENERAL_POI_CATEGORIES = Object.keys(CATEGORY_TIER)
 // colleges), which intentionally still renders every pin.
 //
 // Each kept marker claims the box its circle *and* its name cover (see
-// createLabeledPoiIcon: 20px circle centred on the point, name starting 4px
-// to its right, max 150px wide, one or two 14px lines). A candidate is
+// createLabeledPoiIcon: a 21x28 pin standing on the point, name starting 3px
+// right of it beside the pin's head, max 150px wide, one or two 14px
+// lines). A candidate is
 // dropped if its box touches an already-kept one — distance alone let long
 // names run into each other.
-const DOT_PX = 20;
-const LABEL_GAP_PX = 4;
+const PIN_W = 21;
+const PIN_H = 28;
+const HEAD_CENTER_PX = 10.5; // from the pin's top
+const LABEL_GAP_PX = 3;
 const LABEL_MAX_WIDTH_PX = 150;
 const LABEL_CHAR_PX = 6.8; // rough width of a 12px/600 character
 const LINE_PX = 14;
@@ -90,12 +93,13 @@ function poiBox(poi, point) {
   const textWidth = poi.name.length * LABEL_CHAR_PX;
   const width = Math.min(textWidth, LABEL_MAX_WIDTH_PX);
   const lines = textWidth > LABEL_MAX_WIDTH_PX ? 2 : 1;
-  const half = Math.max(DOT_PX, lines * LINE_PX) / 2;
+  const labelMid = point.y - PIN_H + HEAD_CENTER_PX;
+  const labelHalf = (lines * LINE_PX) / 2;
   return {
-    left: point.x - DOT_PX / 2,
-    right: point.x + DOT_PX / 2 + LABEL_GAP_PX + width,
-    top: point.y - half,
-    bottom: point.y + half,
+    left: point.x - PIN_W / 2,
+    right: point.x + PIN_W / 2 + LABEL_GAP_PX + width,
+    top: Math.min(point.y - PIN_H, labelMid - labelHalf),
+    bottom: Math.max(point.y, labelMid + labelHalf),
   };
 }
 
